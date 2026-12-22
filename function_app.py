@@ -2,6 +2,7 @@ import json
 import logging
 import os
 
+# TODO: fix resolution warning
 import azure.functions as func
 from azure.core import MatchConditions
 from azure.core.exceptions import ResourceModifiedError
