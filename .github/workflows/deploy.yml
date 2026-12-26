@@ -47,3 +47,4 @@ jobs:
           app-name: mkubincova-resume-api
           package: .
           remote-build: true
+          respect-funcignore: true
