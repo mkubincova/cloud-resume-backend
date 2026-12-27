@@ -4,8 +4,12 @@ import os
 
 import azure.functions as func
 from azure.core import MatchConditions
-from azure.core.exceptions import ResourceModifiedError
 from azure.data.tables import TableClient, UpdateMode
+from azure.core.exceptions import (
+    ResourceExistsError,
+    ResourceModifiedError,
+    ResourceNotFoundError,
+)
 
 app = func.FunctionApp(http_auth_level=func.AuthLevel.ANONYMOUS)
 
@@ -22,9 +26,24 @@ def get_table_client() -> TableClient:
 
 
 def increment_count(table) -> int:
-    """Add 1 to the stored count and return the new total."""
+    """Add 1 to the stored count and return the new total.
+
+    If the counter row does not exist yet (fresh database), create it.
+    """
     for _ in range(MAX_RETRIES):
-        entity = table.get_entity(PARTITION_KEY, ROW_KEY)
+        try:
+            entity = table.get_entity(PARTITION_KEY, ROW_KEY)
+        except ResourceNotFoundError:
+            # First visit ever: create the row, counting this visit.
+            # If another request creates it first, loop around and update it instead.
+            try:
+                table.create_entity(
+                    {"PartitionKey": PARTITION_KEY, "RowKey": ROW_KEY, "count": 1}
+                )
+                return 1
+            except ResourceExistsError:
+                continue
+
         entity["count"] = int(entity["count"]) + 1
         try:
             table.update_entity(
